@@ -1,0 +1,142 @@
+#!/bin/sh
+# OpenClash/Nikki mutual-exclusion controller.
+# Both packages are installed; only one may own DNS/firewall/routing at a time.
+
+set -u
+
+LOCK_DIR="/var/lock/proxy-switch.lock"
+LOCK_PID="${LOCK_DIR}/pid"
+
+log() {
+    logger -t proxy-switch "$*"
+    printf '%s\n' "$*"
+}
+
+clear_stale_lock() {
+    [ -d "$LOCK_DIR" ] || return 0
+
+    owner_pid="$(cat "$LOCK_PID" 2>/dev/null || true)"
+    if [ -z "$owner_pid" ] || ! kill -0 "$owner_pid" 2>/dev/null; then
+        rm -rf "$LOCK_DIR"
+    fi
+}
+
+lock_acquire() {
+    local tries=0
+
+    while :; do
+        clear_stale_lock
+        if mkdir "$LOCK_DIR" 2>/dev/null; then
+            echo "$$" > "$LOCK_PID"
+            trap 'rm -rf "$LOCK_DIR" 2>/dev/null || true' EXIT INT TERM
+            return 0
+        fi
+
+        tries=$((tries + 1))
+        if [ "$tries" -ge 20 ]; then
+            log "ERROR: could not acquire proxy switch lock."
+            return 1
+        fi
+        sleep 1
+    done
+}
+
+set_openclash_enabled() {
+    uci -q set openclash.config.enable="$1"
+    uci -q commit openclash
+}
+
+set_nikki_enabled() {
+    uci -q set nikki.config.enabled="$1"
+    uci -q commit nikki
+}
+
+stop_openclash() {
+    set_openclash_enabled 0
+    /etc/init.d/openclash stop >/dev/null 2>&1 || true
+}
+
+stop_nikki() {
+    set_nikki_enabled 0
+    /etc/init.d/nikki stop >/dev/null 2>&1 || true
+}
+
+show_status() {
+    local oc_enabled nikki_enabled
+    oc_enabled="$(uci -q get openclash.config.enable || echo 0)"
+    nikki_enabled="$(uci -q get nikki.config.enabled || echo 0)"
+
+    echo "OpenClash configured: ${oc_enabled}"
+    if pidof clash >/dev/null 2>&1 || pidof clash_meta >/dev/null 2>&1; then
+        echo "OpenClash process: running"
+    else
+        echo "OpenClash process: stopped"
+    fi
+
+    echo "Nikki configured: ${nikki_enabled}"
+    if pidof mihomo >/dev/null 2>&1; then
+        echo "Nikki process: running"
+    else
+        echo "Nikki process: stopped"
+    fi
+}
+
+case "${1:-}" in
+    prestart)
+        lock_acquire || exit 1
+        case "${2:-}" in
+            openclash)
+                log "OpenClash requested: stopping Nikki first."
+                stop_nikki
+                ;;
+            nikki)
+                log "Nikki requested: stopping OpenClash first."
+                stop_openclash
+                ;;
+            *)
+                log "ERROR: prestart requires openclash or nikki."
+                exit 2
+                ;;
+        esac
+        ;;
+
+    openclash)
+        lock_acquire || exit 1
+        log "Switching active frontend to OpenClash."
+        stop_nikki
+        set_openclash_enabled 1
+        /etc/init.d/openclash enable >/dev/null 2>&1 || true
+        PROXY_SWITCH_BYPASS=1 /etc/init.d/openclash restart
+        ;;
+
+    nikki)
+        lock_acquire || exit 1
+        log "Switching active frontend to Nikki."
+        stop_openclash
+        set_nikki_enabled 1
+        /etc/init.d/nikki enable >/dev/null 2>&1 || true
+        PROXY_SWITCH_BYPASS=1 /etc/init.d/nikki restart
+        ;;
+
+    off)
+        lock_acquire || exit 1
+        log "Stopping both proxy frontends."
+        stop_openclash
+        stop_nikki
+        ;;
+
+    status)
+        show_status
+        ;;
+
+    *)
+        cat <<'EOF'
+Usage:
+  proxy-switch openclash   Stop Nikki, then enable and start OpenClash
+  proxy-switch nikki       Stop OpenClash, then enable and start Nikki
+  proxy-switch off         Stop and disable both frontends
+  proxy-switch status      Show configuration and process states
+EOF
+        exit 2
+        ;;
+esac

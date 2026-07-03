@@ -1,0 +1,17 @@
+#!/bin/sh
+
+# Safe first boot: install both frontends, activate neither.
+uci -q set openclash.config.enable='0'
+uci -q set nikki.config.enabled='0'
+uci -q commit openclash
+uci -q commit nikki
+
+# Transparent proxy interception must see each connection.
+uci -q set firewall.@defaults[0].flow_offloading='0'
+uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+uci -q commit firewall
+
+/etc/init.d/openclash stop >/dev/null 2>&1 || true
+/etc/init.d/nikki stop >/dev/null 2>&1 || true
+
+exit 0

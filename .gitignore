@@ -1,0 +1,6 @@
+openwrt/
+output/
+build.log
+final.config
+final-diffconfig.txt
+*.zip
