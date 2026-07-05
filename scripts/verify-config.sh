@@ -56,6 +56,27 @@ require '^CONFIG_PACKAGE_nikki=y$' 'Nikki service'
 require '^CONFIG_PACKAGE_luci-app-nikki=y$' 'Nikki LuCI app'
 require '^CONFIG_PACKAGE_mihomo-meta=y$' 'stable Mihomo provider'
 forbid '^CONFIG_PACKAGE_mihomo-alpha=y$' 'Mihomo alpha provider'
+require '^CONFIG_PACKAGE_libustream-mbedtls=y$' \
+  'libustream mbedTLS backend required by luci-ssl'
+forbid '^CONFIG_PACKAGE_libustream-openssl=y$' \
+  'libustream OpenSSL backend alongside mbedTLS'
+forbid '^CONFIG_PACKAGE_libustream-wolfssl=y$' \
+  'libustream wolfSSL backend alongside mbedTLS'
+
+libustream_backend_count="$(
+  grep -Ec \
+    '^CONFIG_PACKAGE_libustream-(mbedtls|openssl|wolfssl)=y$' \
+    .config \
+    || true
+)"
+if [ "${libustream_backend_count}" -ne 1 ]; then
+  echo "ERROR: exactly one libustream SSL backend must be selected."
+  grep -E \
+    '^CONFIG_PACKAGE_libustream-(mbedtls|openssl|wolfssl)=y$' \
+    .config \
+    || true
+  exit 1
+fi
 
 forbid '^CONFIG_PACKAGE_luci-app-passwall=y$' 'Passwall'
 forbid '^CONFIG_PACKAGE_luci-app-passwall2=y$' 'Passwall2'

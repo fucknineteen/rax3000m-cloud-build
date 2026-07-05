@@ -134,6 +134,12 @@ do
   set_y "${symbol}"
 done
 
+# LuCI luci-ssl uses the mbedTLS ustream backend.
+# All libustream SSL variants install /lib/libustream-ssl.so and are mutually exclusive.
+set_y PACKAGE_libustream-mbedtls
+set_unset PACKAGE_libustream-openssl
+set_unset PACKAGE_libustream-wolfssl
+
 # Basic maintenance and diagnostics.
 for symbol in \
   PACKAGE_luci-app-ttyd \
