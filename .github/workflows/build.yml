@@ -137,20 +137,41 @@ jobs:
             output/bootloader-do-not-flash-from-luci \
             output/metadata
 
-          mapfile -t manifests < <(
+          # OpenWrt emits one manifest per target/subtarget directory, not necessarily
+          # one manifest whose filename contains the device name. Bind the manifest to
+          # the directory containing the unique RAX3000M NAND sysupgrade image.
+          mapfile -t sysupgrade_candidates < <(
             find openwrt/bin/targets/mediatek -type f \
-              -iname '*rax3000m*.manifest' \
+              -iname '*rax3000m*sysupgrade*' \
               ! -iname '*emmc*' \
               | sort
           )
-
-          if [ "${#manifests[@]}" -ne 1 ]; then
-            echo "ERROR: expected exactly one RAX3000M NAND manifest, found ${#manifests[@]}."
-            printf '%s\n' "${manifests[@]:-}"
+          if [ "${#sysupgrade_candidates[@]}" -ne 1 ]; then
+            echo "ERROR: expected exactly one RAX3000M NAND sysupgrade candidate before manifest validation, found ${#sysupgrade_candidates[@]}."
+            printf '%s\n' "${sysupgrade_candidates[@]:-}"
+            find openwrt/bin/targets/mediatek -maxdepth 5 -type f -print | sort
             exit 1
           fi
-
+          target_output_dir="$(
+            dirname "${sysupgrade_candidates[0]}"
+          )"
+          mapfile -t manifests < <(
+            find "${target_output_dir}" \
+              -maxdepth 1 \
+              -type f \
+              -iname '*.manifest' \
+              | sort
+          )
+          if [ "${#manifests[@]}" -ne 1 ]; then
+            echo "ERROR: expected exactly one target manifest beside the RAX3000M NAND sysupgrade image, found ${#manifests[@]}."
+            echo "Target output directory: ${target_output_dir}"
+            printf '%s\n' "${manifests[@]:-}"
+            find "${target_output_dir}" -maxdepth 1 -type f -print | sort
+            exit 1
+          fi
           manifest="${manifests[0]}"
+          echo "RAX3000M sysupgrade candidate: ${sysupgrade_candidates[0]}"
+          echo "RAX3000M target manifest: ${manifest}"
 
           require_manifest_package() {
             local package="$1"
