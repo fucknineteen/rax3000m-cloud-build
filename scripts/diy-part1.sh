@@ -30,6 +30,14 @@ test "$(git -C /tmp/OpenClash rev-parse HEAD)" = "${OPENCLASH_COMMIT}"
 cp -a /tmp/OpenClash/luci-app-openclash package/luci-app-openclash
 rm -rf /tmp/OpenClash
 
+# Import the repository-local lightweight LuCI home package before defconfig.
+rm -rf package/luci-app-litehome
+cp -a ../custom-packages/luci-app-litehome package/luci-app-litehome
+chmod 0755 package/luci-app-litehome/root/etc/uci-defaults/99-litehome-defaults
+test -f package/luci-app-litehome/Makefile
+test -f package/luci-app-litehome/htdocs/luci-static/resources/view/litehome/index.js
+test -f package/luci-app-litehome/root/usr/share/luci/menu.d/luci-app-litehome.json
+
 test -f package/luci-app-openclash/Makefile
 grep -q "packages.git^${PACKAGES_COMMIT}" feeds.conf.default
 grep -q "OpenWrt-nikki.git^${NIKKI_COMMIT}" feeds.conf.default

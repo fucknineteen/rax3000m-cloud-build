@@ -58,3 +58,12 @@ The workflow fails before or after compilation unless all of these hold:
 - `metadata/`: final config, image manifest, logs and pinned revisions
 
 Do not flash anything from the bootloader folder through LuCI.
+
+## Lightweight web interface
+
+- Default theme: Argon.
+- Default first LuCI page: `luci-app-litehome`.
+- The dashboard reads existing `system` and `network.interface` ubus data only.
+- It installs no init script and starts no additional daemon.
+- Default LAN management address and client gateway: `192.168.2.1/24`.
+- iStore, QuickStart, disk manager and NAS service packages are explicitly excluded.

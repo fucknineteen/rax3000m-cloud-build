@@ -1,0 +1,11 @@
+{
+	"luci-app-litehome": {
+		"description": "Grant read-only access to the lightweight home dashboard",
+		"read": {
+			"ubus": {
+				"system": [ "board", "info" ],
+				"network.interface": [ "dump" ]
+			}
+		}
+	}
+}

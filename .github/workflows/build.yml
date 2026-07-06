@@ -1,4 +1,4 @@
-name: Build RAX3000M NAND - 237 6.6 MTWiFi + OpenClash + Nikki
+name: Build RAX3000M NAND - 237 6.6 MTWiFi + OpenClash + Nikki + LiteHome
 
 on:
   workflow_dispatch:
@@ -195,6 +195,9 @@ jobs:
           require_manifest_package nikki
           require_manifest_package luci-app-nikki
           require_manifest_package mihomo-meta
+          require_manifest_package luci-theme-argon
+          require_manifest_package luci-app-argon-config
+          require_manifest_package luci-app-litehome
 
           forbid_manifest_package kmod-mt7915e
           forbid_manifest_package kmod-mt7981-firmware
@@ -203,6 +206,14 @@ jobs:
           forbid_manifest_package luci-app-passwall
           forbid_manifest_package luci-app-homeproxy
           forbid_manifest_package luci-app-ssr-plus
+          forbid_manifest_package quickstart
+          forbid_manifest_package luci-app-quickstart
+          forbid_manifest_package luci-app-store
+          forbid_manifest_package luci-app-diskman
+          forbid_manifest_package luci-app-samba4
+          forbid_manifest_package samba4-server
+          forbid_manifest_package luci-app-minidlna
+          forbid_manifest_package minidlna
 
           cp -v "${manifest}" output/metadata/rax3000m-nand.manifest
 
@@ -281,6 +292,10 @@ jobs:
             echo "Nikki Mihomo provider: mihomo-meta"
             echo "Runtime policy: only one proxy frontend may run at a time"
             echo "Default proxy state: both disabled"
+            echo "LuCI theme: Argon"
+            echo "Home dashboard: luci-app-litehome (read-only, no daemon)"
+            echo "Default LAN IPv4: 192.168.2.1/24"
+            echo "Excluded UI stacks: iStore, QuickStart, disk manager, NAS"
             echo "Build time UTC: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
           } > output/metadata/build-info.txt
 
@@ -299,7 +314,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: RAX3000M-NAND-237-6.6-OpenClash-Nikki
+          name: RAX3000M-NAND-237-6.6-OpenClash-Nikki-Argon-LiteHome
           path: output/
           if-no-files-found: error
           retention-days: 30

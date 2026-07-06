@@ -91,6 +91,16 @@ do
   set_y "${symbol}"
 done
 
+# Lightweight UI only: Argon theme plus a read-only card dashboard.
+# No iStore, QuickStart, disk manager, NAS or additional daemon is introduced.
+for symbol in \
+  PACKAGE_luci-theme-argon \
+  PACKAGE_luci-app-argon-config \
+  PACKAGE_luci-app-litehome
+do
+  set_y "${symbol}"
+done
+
 # Firewall4/nftables foundation shared by Nikki and OpenClash.
 for symbol in \
   PACKAGE_firewall4 \
@@ -172,6 +182,14 @@ for symbol in \
   PACKAGE_luci-app-eqos-mtk \
   PACKAGE_luci-i18n-eqos-mtk-zh-cn \
   PACKAGE_luci-app-wrtbwmon \
+  PACKAGE_quickstart \
+  PACKAGE_luci-app-quickstart \
+  PACKAGE_luci-app-store \
+  PACKAGE_luci-app-diskman \
+  PACKAGE_luci-app-samba4 \
+  PACKAGE_samba4-server \
+  PACKAGE_luci-app-minidlna \
+  PACKAGE_minidlna \
   PACKAGE_luci-app-docker \
   PACKAGE_dockerd \
   PACKAGE_luci-app-lucky \
