@@ -1,4 +1,4 @@
-# RAX3000M NAND — audited 237 Linux 6.6 mt_wifi + OpenClash + Nikki
+# RAX3000M NAND — audited 237 Linux 6.6 mt_wifi + OpenClash + Nikki + QuickStart + iStore + Android USBWAN
 
 ## Fixed and pinned baseline
 
@@ -12,6 +12,9 @@
 - Nikki provider: stable `mihomo-meta`
 - OpenClash package: pinned commit
 - All OpenWrt feeds: pinned commits
+- QuickStart (nas_packages): pinned commit `c82c458b`
+- QuickStart LuCI (nas_luci): pinned commit `52a5e559`
+- iStore (istore): pinned commit `7c5c6979`
 
 The RAX3000M upstream device profile normally adds the open-source
 `kmod-mt7915e`/mt76 stack. This project removes those device-profile packages
@@ -48,8 +51,13 @@ The workflow fails before or after compilation unless all of these hold:
 - OpenClash and Nikki are both selected;
 - stable `mihomo-meta` is selected and `mihomo-alpha` is absent;
 - mt76 packages are absent from the final image manifest;
+- QuickStart, iStore, and rax3000m-custom are present;
+- Android USB WAN drivers (RNDIS, CDC-ETHER, CDC-NCM) are present;
+- iPhone tethering, USB Ethernet adapters, USB modems are absent;
+- NAS/Docker/download services are absent;
 - exactly one NAND sysupgrade image is produced;
-- proxy mutual-exclusion hooks are after the enabled checks.
+- proxy mutual-exclusion hooks are after the enabled checks;
+- all feed commits are pinned and verified.
 
 ## Artifact layout
 
@@ -59,11 +67,41 @@ The workflow fails before or after compilation unless all of these hold:
 
 Do not flash anything from the bootloader folder through LuCI.
 
-## Lightweight web interface
+## Default web interface
 
 - Default theme: Argon.
-- Default first LuCI page: `luci-app-litehome`.
+- Default first LuCI page: **QuickStart** (lightweight dashboard).
+- Application store: **iStore** (`luci-app-store`) is included.
 - The dashboard reads existing `system` and `network.interface` ubus data only.
-- It installs no init script and starts no additional daemon.
+- QuickStart brings in disk management base dependencies (block-mount, lsblk,
+  e2fsprogs, parted, smartmontools, mdadm) but does **not** enable Samba,
+  MiniDLNA, Docker, or download clients.
 - Default LAN management address and client gateway: `192.168.2.1/24`.
-- iStore, QuickStart, disk manager and NAS service packages are explicitly excluded.
+
+## Android USB WAN (tethering)
+
+Supported: RNDIS, CDC Ethernet (ECM), CDC NCM.
+
+Not supported: iPhone USB tethering, ASIX/RTL USB NICs, QMI/MBIM modems.
+
+Usage:
+
+```sh
+# 1. Connect Android phone via USB and enable USB tethering on the phone.
+# 2. Scan for the device:
+usb-wan scan
+# 3. Enable USB WAN (metric=20, wired WAN preferred):
+usb-wan enable
+# 4. Check status:
+usb-wan status
+# 5. Disable:
+usb-wan disable
+```
+
+USB WAN is **manual only** — no hotplug auto-enable, no init.d service.
+Wired WAN is never removed.
+
+## Excluded packages
+
+Samba, MiniDLNA, DiskMan, Docker, transmission, qbittorrent, Passwall,
+HomeProxy, SSR-Plus, ZeroTier, Tailscale are all explicitly excluded.

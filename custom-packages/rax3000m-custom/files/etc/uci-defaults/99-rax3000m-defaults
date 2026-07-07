@@ -1,0 +1,29 @@
+#!/bin/sh
+
+# Argon default theme.
+uci -q set luci.themes.Argon='/luci-static/argon'
+uci -q set luci.main.mediaurlbase='/luci-static/argon'
+
+# LAN management address and client gateway.
+uci -q set network.lan.ipaddr='192.168.2.1'
+uci -q set network.lan.netmask='255.255.255.0'
+
+uci -q commit luci
+uci -q commit network
+
+# QuickStart and task services must be enabled in a factory image.
+for service in tasks quickstart startdhns; do
+    if [ -x "/etc/init.d/${service}" ]; then
+        "/etc/init.d/${service}" enable
+
+        if ! "/etc/init.d/${service}" start; then
+            logger -t rax3000m-defaults \
+                "Unable to start ${service} during first boot"
+        fi
+    fi
+done
+
+rm -f /tmp/luci-indexcache
+rm -rf /tmp/luci-modulecache/* 2>/dev/null
+
+exit 0

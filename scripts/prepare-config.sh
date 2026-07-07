@@ -70,7 +70,7 @@ set_string() {
 set_y CCACHE
 
 # The upstream RAX3000M profile adds the open-source mt76 driver and its
-# firmware by default. Remove those profile packages so the image contains
+# firmware by default. Remove those device-profile packages so the image contains
 # only the selected MediaTek mt_wifi vendor stack.
 set_string \
   TARGET_DEVICE_PACKAGES_mediatek_filogic_DEVICE_cmcc_rax3000m \
@@ -91,12 +91,13 @@ do
   set_y "${symbol}"
 done
 
-# Lightweight UI only: Argon theme plus a read-only card dashboard.
-# No iStore, QuickStart, disk manager, NAS or additional daemon is introduced.
+# Argon theme + QuickStart + iStore.
 for symbol in \
   PACKAGE_luci-theme-argon \
   PACKAGE_luci-app-argon-config \
-  PACKAGE_luci-app-litehome
+  PACKAGE_quickstart \
+  PACKAGE_luci-app-quickstart \
+  PACKAGE_luci-app-store
 do
   set_y "${symbol}"
 done
@@ -145,10 +146,28 @@ do
 done
 
 # LuCI luci-ssl uses the mbedTLS ustream backend.
-# All libustream SSL variants install /lib/libustream-ssl.so and are mutually exclusive.
 set_y PACKAGE_libustream-mbedtls
 set_unset PACKAGE_libustream-openssl
 set_unset PACKAGE_libustream-wolfssl
+
+# QuickStart hard dependencies (must remain enabled).
+for symbol in \
+  PACKAGE_shadow-utils \
+  PACKAGE_mount-utils \
+  PACKAGE_block-mount \
+  PACKAGE_lsblk \
+  PACKAGE_e2fsprogs \
+  PACKAGE_parted \
+  PACKAGE_smartmontools \
+  PACKAGE_mdadm \
+  PACKAGE_ip-full \
+  PACKAGE_bash \
+  PACKAGE_taskd \
+  PACKAGE_luci-lib-taskd \
+  PACKAGE_luci-lib-xterm
+do
+  set_y "${symbol}"
+done
 
 # Basic maintenance and diagnostics.
 for symbol in \
@@ -164,6 +183,38 @@ for symbol in \
   PACKAGE_ethtool
 do
   set_y "${symbol}"
+done
+
+# USB WAN support: Android tethering drivers only.
+for symbol in \
+  PACKAGE_kmod-usb-core \
+  PACKAGE_kmod-usb2 \
+  PACKAGE_kmod-usb3 \
+  PACKAGE_kmod-usb-xhci-hcd \
+  PACKAGE_kmod-usb-net \
+  PACKAGE_kmod-usb-net-rndis \
+  PACKAGE_kmod-usb-net-cdc-ether \
+  PACKAGE_kmod-usb-net-cdc-ncm \
+  PACKAGE_usbutils
+do
+  set_y "${symbol}"
+done
+
+# Forbidden USB drivers (iPhone tethering, standalone USB NICs, modems).
+for symbol in \
+  PACKAGE_kmod-usb-net-ipheth \
+  PACKAGE_usbmuxd \
+  PACKAGE_libimobiledevice-utils \
+  PACKAGE_kmod-usb-net-asix \
+  PACKAGE_kmod-usb-net-asix-ax88179 \
+  PACKAGE_kmod-usb-net-rtl8152 \
+  PACKAGE_kmod-usb-net-qmi-wwan \
+  PACKAGE_kmod-usb-net-cdc-mbim \
+  PACKAGE_uqmi \
+  PACKAGE_umbim \
+  PACKAGE_modemmanager
+do
+  set_unset "${symbol}"
 done
 
 # Use the stable Mihomo provider only.
@@ -182,9 +233,6 @@ for symbol in \
   PACKAGE_luci-app-eqos-mtk \
   PACKAGE_luci-i18n-eqos-mtk-zh-cn \
   PACKAGE_luci-app-wrtbwmon \
-  PACKAGE_quickstart \
-  PACKAGE_luci-app-quickstart \
-  PACKAGE_luci-app-store \
   PACKAGE_luci-app-diskman \
   PACKAGE_luci-app-samba4 \
   PACKAGE_samba4-server \

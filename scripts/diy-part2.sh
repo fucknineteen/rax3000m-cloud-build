@@ -67,7 +67,7 @@ PY
 
 mkdir -p files/etc
 cat > files/etc/build-profile <<'EOF'
-profile=RAX3000M-NAND-237-openwrt-24.10-6.6-audited-v3-litehome
+profile=RAX3000M-NAND-237-6.6-OpenClash-Nikki-Argon-QuickStart-iStore-Android-USBWAN
 source_commit=31d05c7d835d50f10597fbab0eab14258b2c17e7
 soc=MT7981
 wifi_driver=mt_wifi
@@ -76,7 +76,7 @@ proxy_frontends=OpenClash,Nikki
 runtime_policy=single-active
 default_state=both-disabled
 ui_theme=argon
-ui_home=litehome
+ui_home=quickstart
 ui_background_daemon=none
 default_lan_ipv4=192.168.2.1/24
 EOF

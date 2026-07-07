@@ -1,4 +1,4 @@
-name: Build RAX3000M NAND - 237 6.6 MTWiFi + OpenClash + Nikki + LiteHome
+name: Build RAX3000M NAND - 237 6.6 MTWiFi + OpenClash + Nikki + QuickStart + iStore + Android USBWAN
 
 on:
   workflow_dispatch:
@@ -189,31 +189,79 @@ jobs:
             fi
           }
 
+          # Core device/kernel/wifi.
           require_manifest_package kmod-mt_wifi
           require_manifest_package luci-app-mtwifi-cfg
+          require_manifest_package kmod-mediatek_hnat
+          require_manifest_package kmod-warp
+
+          # Proxies.
           require_manifest_package luci-app-openclash
           require_manifest_package nikki
           require_manifest_package luci-app-nikki
           require_manifest_package mihomo-meta
+
+          # UI.
           require_manifest_package luci-theme-argon
           require_manifest_package luci-app-argon-config
-          require_manifest_package luci-app-litehome
 
-          forbid_manifest_package kmod-mt7915e
-          forbid_manifest_package kmod-mt7981-firmware
-          forbid_manifest_package mt7981-wo-firmware
-          forbid_manifest_package mihomo-alpha
-          forbid_manifest_package luci-app-passwall
-          forbid_manifest_package luci-app-homeproxy
-          forbid_manifest_package luci-app-ssr-plus
-          forbid_manifest_package quickstart
-          forbid_manifest_package luci-app-quickstart
-          forbid_manifest_package luci-app-store
+          # QuickStart + iStore.
+          require_manifest_package quickstart
+          require_manifest_package luci-app-quickstart
+          require_manifest_package luci-app-store
+          require_manifest_package luci-compat
+          require_manifest_package taskd
+          require_manifest_package luci-lib-taskd
+
+          # Custom package.
+          require_manifest_package rax3000m-custom
+
+          # USB WAN support.
+          require_manifest_package kmod-usb-net
+          require_manifest_package kmod-usb-net-rndis
+          require_manifest_package kmod-usb-net-cdc-ether
+          require_manifest_package kmod-usb-net-cdc-ncm
+          require_manifest_package usbutils
+
+          # Forbidden: LiteHome.
+          forbid_manifest_package luci-app-litehome
+
+          # Forbidden: USB iPhone/tethering.
+          forbid_manifest_package kmod-usb-net-ipheth
+          forbid_manifest_package usbmuxd
+          forbid_manifest_package libimobiledevice-utils
+
+          # Forbidden: USB Ethernet adapters.
+          forbid_manifest_package kmod-usb-net-asix
+          forbid_manifest_package kmod-usb-net-asix-ax88179
+          forbid_manifest_package kmod-usb-net-rtl8152
+
+          # Forbidden: USB Modems.
+          forbid_manifest_package kmod-usb-net-qmi-wwan
+          forbid_manifest_package kmod-usb-net-cdc-mbim
+          forbid_manifest_package uqmi
+          forbid_manifest_package umbim
+          forbid_manifest_package modemmanager
+
+          # Forbidden: NAS/Docker/Download.
           forbid_manifest_package luci-app-diskman
           forbid_manifest_package luci-app-samba4
           forbid_manifest_package samba4-server
           forbid_manifest_package luci-app-minidlna
           forbid_manifest_package minidlna
+          forbid_manifest_package luci-app-docker
+          forbid_manifest_package dockerd
+
+          # Forbidden: open-source mt76.
+          forbid_manifest_package kmod-mt7915e
+          forbid_manifest_package kmod-mt7981-firmware
+          forbid_manifest_package mt7981-wo-firmware
+          forbid_manifest_package mihomo-alpha
+
+          # Forbidden: other proxies.
+          forbid_manifest_package luci-app-passwall
+          forbid_manifest_package luci-app-homeproxy
+          forbid_manifest_package luci-app-ssr-plus
 
           cp -v "${manifest}" output/metadata/rax3000m-nand.manifest
 
@@ -272,7 +320,7 @@ jobs:
           git -C openwrt rev-parse HEAD > output/metadata/source-commit.txt
           git -C openwrt status --short > output/metadata/source-working-tree.txt
 
-          for feed in packages luci routing telephony nikki; do
+          for feed in packages luci routing telephony nikki nas_packages nas_luci istore; do
             printf '%s %s\n' \
               "${feed}" \
               "$(git -C "openwrt/feeds/${feed}" rev-parse HEAD)"
@@ -292,10 +340,17 @@ jobs:
             echo "Nikki Mihomo provider: mihomo-meta"
             echo "Runtime policy: only one proxy frontend may run at a time"
             echo "Default proxy state: both disabled"
-            echo "LuCI theme: Argon"
-            echo "Home dashboard: luci-app-litehome (read-only, no daemon)"
+            echo "UI theme: Argon"
+            echo "Default dashboard: QuickStart"
+            echo "Application store: iStore"
+            echo "LiteHome: removed"
             echo "Default LAN IPv4: 192.168.2.1/24"
-            echo "Excluded UI stacks: iStore, QuickStart, disk manager, NAS"
+            echo "USB WAN: Android RNDIS/CDC Ethernet/CDC NCM only"
+            echo "USB WAN activation: manual (usb-wan enable)"
+            echo "USB WAN metric: 20"
+            echo "iPhone USB tethering: excluded"
+            echo "USB Ethernet adapters: excluded"
+            echo "USB Modems: excluded"
             echo "Build time UTC: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
           } > output/metadata/build-info.txt
 
@@ -314,7 +369,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: RAX3000M-NAND-237-6.6-OpenClash-Nikki-Argon-LiteHome
+          name: RAX3000M-NAND-237-6.6-OpenClash-Nikki-Argon-QuickStart-iStore-Android-USBWAN
           path: output/
           if-no-files-found: error
           retention-days: 30

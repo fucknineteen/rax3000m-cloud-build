@@ -1,0 +1,229 @@
+#!/bin/sh
+set -eu
+
+SUPPORTED_DRIVERS="
+rndis_host
+cdc_ether
+cdc_ncm
+"
+
+fail() {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+driver_for_device() {
+    local dev="$1"
+    local path
+
+    path="$(
+        readlink -f \
+          "/sys/class/net/${dev}/device/driver" \
+          2>/dev/null || true
+    )"
+
+    [ -n "$path" ] || return 1
+    basename "$path"
+}
+
+driver_supported() {
+    local wanted="$1"
+    local item
+
+    for item in $SUPPORTED_DRIVERS; do
+        [ "$item" = "$wanted" ] && return 0
+    done
+
+    return 1
+}
+
+find_android_device() {
+    local path
+    local dev
+    local driver
+
+    for path in /sys/class/net/*; do
+        [ -e "$path" ] || continue
+
+        dev="${path##*/}"
+
+        case "$dev" in
+            lo|br-*|wan|lan|lan[0-9]*)
+                continue
+                ;;
+        esac
+
+        driver="$(driver_for_device "$dev" 2>/dev/null || true)"
+        [ -n "$driver" ] || continue
+
+        if driver_supported "$driver"; then
+            printf '%s\n' "$dev"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+find_wan_zone() {
+    local section
+
+    for section in $(
+        uci show firewall |
+        sed -n 's/^\(firewall\.[^=]*\)=zone$/\1/p'
+    ); do
+        if [ "$(uci -q get "${section}.name" || true)" = "wan" ]; then
+            printf '%s\n' "$section"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+scan_devices() {
+    local path
+    local dev
+    local driver
+    local found=0
+
+    for path in /sys/class/net/*; do
+        [ -e "$path" ] || continue
+
+        dev="${path##*/}"
+        driver="$(driver_for_device "$dev" 2>/dev/null || true)"
+
+        [ -n "$driver" ] || continue
+
+        if driver_supported "$driver"; then
+            printf '%s driver=%s\n' "$dev" "$driver"
+            found=1
+        fi
+    done
+
+    if [ "$found" -ne 1 ]; then
+        echo "No supported Android USB tethering device detected."
+        return 1
+    fi
+}
+
+enable_usbwan() {
+    local dev="${1:-}"
+    local driver
+    local wan_zone
+
+    if [ -z "$dev" ]; then
+        dev="$(find_android_device || true)"
+    fi
+
+    [ -n "$dev" ] || fail \
+        "No supported Android USB tethering device detected."
+
+    [ -e "/sys/class/net/${dev}" ] || fail \
+        "Network device does not exist: ${dev}"
+
+    driver="$(driver_for_device "$dev" || true)"
+
+    [ -n "$driver" ] || fail \
+        "Unable to determine driver for ${dev}"
+
+    driver_supported "$driver" || fail \
+        "Unsupported Android USB driver: ${driver}"
+
+    wan_zone="$(find_wan_zone || true)"
+
+    [ -n "$wan_zone" ] || fail \
+        "Firewall WAN zone not found."
+
+    uci -q delete network.usbwan || true
+
+    uci set network.usbwan='interface'
+    uci set network.usbwan.proto='dhcp'
+    uci set network.usbwan.device="$dev"
+    uci set network.usbwan.metric='20'
+    uci set network.usbwan.peerdns='1'
+    uci set network.usbwan.delegate='0'
+
+    uci -q del_list "${wan_zone}.network=usbwan" || true
+    uci add_list "${wan_zone}.network=usbwan"
+
+    uci commit network
+    uci commit firewall
+
+    /etc/init.d/network reload
+    ifup usbwan || true
+
+    echo "Android USB WAN enabled."
+    echo "device=${dev}"
+    echo "driver=${driver}"
+    echo "metric=20"
+}
+
+disable_usbwan() {
+    local wan_zone
+
+    ifdown usbwan 2>/dev/null || true
+    uci -q delete network.usbwan || true
+
+    wan_zone="$(find_wan_zone || true)"
+
+    if [ -n "$wan_zone" ]; then
+        uci -q del_list "${wan_zone}.network=usbwan" || true
+    fi
+
+    uci commit network
+    uci commit firewall
+
+    /etc/init.d/network reload
+
+    echo "Android USB WAN disabled."
+}
+
+show_status() {
+    echo "Detected Android USB tethering devices:"
+    scan_devices || true
+    echo
+
+    if uci -q get network.usbwan >/dev/null 2>&1; then
+        echo "Configured USB WAN:"
+        uci show network.usbwan
+        echo
+
+        ubus call \
+          network.interface.usbwan \
+status 2>/dev/null || true
+    else
+        echo "Android USB WAN is not configured."
+    fi
+}
+
+case "${1:-}" in
+    scan)
+        scan_devices
+        ;;
+    enable)
+        enable_usbwan "${2:-}"
+        ;;
+    disable)
+        disable_usbwan
+        ;;
+    status)
+        show_status
+        ;;
+    *)
+        cat <<'USAGE'
+Usage:
+  usb-wan scan
+  usb-wan enable [network-device]
+  usb-wan disable
+  usb-wan status
+
+Android:
+  1. Connect the Android phone to the router USB Host port.
+  2. Enable USB tethering on the phone.
+  3. Run: usb-wan scan
+  4. Run: usb-wan enable
+USAGE
+        exit 1
+        ;;
+esac
