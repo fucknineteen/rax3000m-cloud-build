@@ -65,6 +65,48 @@ if nikki_text.index(nikki_marker) < nikki_text.index('log "App" "Disabled."'):
 print("Installed safe post-enabled-check coexistence guards.")
 PY
 
+# Compatibility fix: disable -Werror for libxcrypt to avoid
+# -Werror=format-nonliteral triggered by OpenWrt Fortify stdio wrappers.
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("feeds/packages/libs/libxcrypt/Makefile")
+
+if not path.is_file():
+    raise SystemExit(f"ERROR: missing {path}")
+
+text = path.read_text(encoding="utf-8")
+
+marker = "--disable-werror"
+anchor = """CONFIGURE_ARGS += \\
+\t--disable-shared \\
+"""
+
+if marker not in text:
+    if text.count(anchor) != 1:
+        raise SystemExit(
+            "ERROR: libxcrypt CONFIGURE_ARGS anchor changed; refusing patch"
+        )
+
+    text = text.replace(
+        anchor,
+        """CONFIGURE_ARGS += \\
+\t--disable-werror \\
+\t--disable-shared \\
+""",
+        1,
+    )
+
+    path.write_text(text, encoding="utf-8")
+
+if text.count(marker) != 1:
+    raise SystemExit(
+        f"ERROR: expected one --disable-werror, found {text.count(marker)}"
+    )
+
+print("Applied libxcrypt --disable-werror compatibility fix.")
+PY
+
 mkdir -p files/etc
 cat > files/etc/build-profile <<'EOF'
 profile=RAX3000M-NAND-237-6.6-OpenClash-Nikki-Argon-QuickStart-iStore-Android-USBWAN

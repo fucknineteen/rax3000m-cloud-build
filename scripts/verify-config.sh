@@ -176,4 +176,11 @@ PY
 test -x files/usr/bin/proxy-switch
 test -x files/etc/uci-defaults/99-proxy-coexist-defaults
 
+# Hard verification: libxcrypt --disable-werror must be present exactly once.
+grep -Fq -- '--disable-werror' \
+  feeds/packages/libs/libxcrypt/Makefile
+
+test "$(grep -Fc -- '--disable-werror' \
+  feeds/packages/libs/libxcrypt/Makefile)" -eq 1
+
 echo "Configuration contract verified."
