@@ -90,6 +90,7 @@ forbid '^CONFIG_PACKAGE_luci-app-turboacc-mtk=y$' 'TurboACC MTK'
 require '^CONFIG_PACKAGE_quickstart=y$' 'QuickStart backend'
 require '^CONFIG_PACKAGE_luci-app-quickstart=y$' 'QuickStart LuCI app'
 require '^CONFIG_PACKAGE_luci-app-store=y$' 'iStore LuCI app'
+require '^CONFIG_PACKAGE_rax3000m-custom=y$' 'RAX3000M custom package'
 
 # luci-compat required.
 require '^CONFIG_PACKAGE_luci-compat=y$' 'luci-compat'

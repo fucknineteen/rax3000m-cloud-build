@@ -97,7 +97,8 @@ for symbol in \
   PACKAGE_luci-app-argon-config \
   PACKAGE_quickstart \
   PACKAGE_luci-app-quickstart \
-  PACKAGE_luci-app-store
+  PACKAGE_luci-app-store \
+  PACKAGE_rax3000m-custom
 do
   set_y "${symbol}"
 done
