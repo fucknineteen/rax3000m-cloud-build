@@ -67,7 +67,7 @@ PY
 
 mkdir -p files/etc
 cat > files/etc/build-profile <<'EOF'
-profile=RAX3000M-NAND-237-openwrt-24.10-6.6-audited-v2
+profile=RAX3000M-NAND-237-6.6-LuCI-rpcd-Wireless-Baseline
 source_commit=31d05c7d835d50f10597fbab0eab14258b2c17e7
 soc=MT7981
 wifi_driver=mt_wifi

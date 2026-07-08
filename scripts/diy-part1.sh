@@ -34,6 +34,12 @@ test -f package/luci-app-openclash/Makefile
 grep -q "packages.git^${PACKAGES_COMMIT}" feeds.conf.default
 grep -q "OpenWrt-nikki.git^${NIKKI_COMMIT}" feeds.conf.default
 
+# Copy custom diagnostic packages.
+if [ -d ../custom-packages/rax3000m-runtime-audit ]; then
+  cp -a ../custom-packages/rax3000m-runtime-audit package/rax3000m-runtime-audit
+  test -f package/rax3000m-runtime-audit/Makefile
+fi
+
 printf '%s\n' \
   "Pinned packages: ${PACKAGES_COMMIT}" \
   "Pinned luci: ${LUCI_COMMIT}" \

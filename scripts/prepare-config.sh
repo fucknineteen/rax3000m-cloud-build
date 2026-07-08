@@ -80,6 +80,11 @@ set_string \
 for symbol in \
   PACKAGE_luci \
   PACKAGE_luci-ssl \
+  PACKAGE_luci-base \
+  PACKAGE_luci-light \
+  PACKAGE_luci-mod-admin-full \
+  PACKAGE_luci-mod-network \
+  PACKAGE_luci-lua-runtime \
   PACKAGE_luci-compat \
   PACKAGE_luci-i18n-base-zh-cn \
   PACKAGE_luci-i18n-firewall-zh-cn \
@@ -87,6 +92,29 @@ for symbol in \
   PACKAGE_luci-i18n-mtwifi-cfg-zh-cn \
   PACKAGE_mtwifi-cfg \
   PACKAGE_kmod-mt_wifi
+do
+  set_y "${symbol}"
+done
+
+# LuCI runtime stack: rpcd, uhttpd, iwinfo.
+for symbol in \
+  PACKAGE_rpcd \
+  PACKAGE_rpcd-mod-file \
+  PACKAGE_rpcd-mod-luci \
+  PACKAGE_rpcd-mod-ucode \
+  PACKAGE_rpcd-mod-rrdns \
+  PACKAGE_uhttpd \
+  PACKAGE_uhttpd-mod-ubus \
+  PACKAGE_iwinfo
+do
+  set_y "${symbol}"
+done
+
+# Bootstrap theme (default for baseline) + Argon package for theme isolation testing.
+for symbol in \
+  PACKAGE_luci-theme-bootstrap \
+  PACKAGE_luci-theme-argon \
+  PACKAGE_luci-app-argon-config
 do
   set_y "${symbol}"
 done
@@ -155,6 +183,19 @@ for symbol in \
 do
   set_y "${symbol}"
 done
+
+# Diagnostic baseline forbidden packages (no QuickStart/iStore/USB-WAN).
+for symbol in \
+  PACKAGE_quickstart \
+  PACKAGE_luci-app-quickstart \
+  PACKAGE_luci-app-store \
+  PACKAGE_rax3000m-custom
+do
+  set_unset "${symbol}"
+done
+
+# Runtime diagnostic audit tool.
+set_y PACKAGE_rax3000m-runtime-audit
 
 # Use the stable Mihomo provider only.
 set_unset PACKAGE_mihomo-alpha

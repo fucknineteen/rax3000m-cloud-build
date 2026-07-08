@@ -1,4 +1,4 @@
-name: Build RAX3000M NAND - 237 6.6 MTWiFi + OpenClash + Nikki
+name: Build RAX3000M NAND - 237 6.6 LuCI rpcd Wireless Baseline
 
 on:
   workflow_dispatch:
@@ -191,10 +191,28 @@ jobs:
 
           require_manifest_package kmod-mt_wifi
           require_manifest_package luci-app-mtwifi-cfg
+          require_manifest_package luci-base
+          require_manifest_package luci-light
+          require_manifest_package luci-mod-admin-full
+          require_manifest_package luci-mod-network
+          require_manifest_package luci-lua-runtime
+          require_manifest_package luci-compat
+          require_manifest_package rpcd
+          require_manifest_package rpcd-mod-file
+          require_manifest_package rpcd-mod-luci
+          require_manifest_package rpcd-mod-ucode
+          require_manifest_package rpcd-mod-rrdns
+          require_manifest_package uhttpd
+          require_manifest_package uhttpd-mod-ubus
+          require_manifest_package iwinfo
+          require_manifest_package luci-theme-bootstrap
+          require_manifest_package luci-theme-argon
+          require_manifest_package luci-app-argon-config
           require_manifest_package luci-app-openclash
           require_manifest_package nikki
           require_manifest_package luci-app-nikki
           require_manifest_package mihomo-meta
+          require_manifest_package rax3000m-runtime-audit
 
           forbid_manifest_package kmod-mt7915e
           forbid_manifest_package kmod-mt7981-firmware
@@ -203,6 +221,13 @@ jobs:
           forbid_manifest_package luci-app-passwall
           forbid_manifest_package luci-app-homeproxy
           forbid_manifest_package luci-app-ssr-plus
+          forbid_manifest_package quickstart
+          forbid_manifest_package luci-app-quickstart
+          forbid_manifest_package luci-app-store
+          forbid_manifest_package taskd
+          forbid_manifest_package luci-lib-taskd
+          forbid_manifest_package rax3000m-custom
+          forbid_manifest_package luci-app-litehome
 
           cp -v "${manifest}" output/metadata/rax3000m-nand.manifest
 
@@ -281,8 +306,15 @@ jobs:
             echo "Nikki Mihomo provider: mihomo-meta"
             echo "Runtime policy: only one proxy frontend may run at a time"
             echo "Default proxy state: both disabled"
+            echo "Default theme: Bootstrap (Argon available for theme isolation testing)"
+            echo "Diagnostic baseline: LuCI/rpcd wireless runtime fix"
             echo "Build time UTC: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
           } > output/metadata/build-info.txt
+
+          # Include runtime acceptance document.
+          if [ -f ../RUNTIME-ACCEPTANCE.md ]; then
+            cp -v ../RUNTIME-ACCEPTANCE.md output/metadata/RUNTIME-ACCEPTANCE.md
+          fi
 
           (
             cd output
@@ -299,7 +331,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: RAX3000M-NAND-237-6.6-OpenClash-Nikki
+          name: RAX3000M-NAND-237-6.6-LuCI-rpcd-Wireless-Baseline
           path: output/
           if-no-files-found: error
           retention-days: 30
