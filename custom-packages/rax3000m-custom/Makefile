@@ -25,11 +25,11 @@ define Build/Compile
 endef
 
 define Package/rax3000m-custom/install
- $(INSTALL_DIR) $(1)/usr/bin
- $(INSTALL_BIN) ./files/usr/bin/usb-wan $(1)/usr/bin/usb-wan
- $(INSTALL_DIR) $(1)/etc/uci-defaults
- $(INSTALL_BIN) ./files/etc/uci-defaults/99-rax3000m-defaults \
-  $(1)/etc/uci-defaults/99-rax3000m-defaults
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./files/usr/bin/usb-wan $(1)/usr/bin/usb-wan
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/etc/uci-defaults/99-rax3000m-defaults \
+		$(1)/etc/uci-defaults/99-rax3000m-defaults
 endef
 
 $(eval $(call BuildPackage,rax3000m-custom))
