@@ -1,0 +1,49 @@
+#!/bin/sh
+
+# Hotplug handler for Android USB tethering plug-and-play
+# Triggered when a supported USB network device (RNDIS / CDC Ethernet / CDC NCM)
+# becomes available.
+
+SUPPORTED_DRIVERS="
+rndis_host
+cdc_ether
+cdc_ncm
+"
+
+driver_supported() {
+    local wanted="$1"
+    local item
+    for item in $SUPPORTED_DRIVERS; do
+        [ "$item" = "$wanted" ] && return 0
+    done
+    return 1
+}
+
+# Only act on add / up events
+case "${ACTION:-}" in
+    add|up)
+        ;;
+    *)
+        exit 0
+        ;;
+esac
+
+# Only act if the device actually exists
+[ -n "${DEVICE:-}" ] || exit 0
+[ -e "/sys/class/net/${DEVICE}" ] || exit 0
+
+# Check driver
+driver_path="$(
+    readlink -f "/sys/class/net/${DEVICE}/device/driver" 2>/dev/null || true
+)"
+[ -n "$driver_path" ] || exit 0
+driver="$(basename "$driver_path")"
+
+driver_supported "$driver" || exit 0
+
+logger -t usbwan-auto "Android USB tethering device ${DEVICE} (driver=${driver}) detected via hotplug"
+
+# Fire and forget — auto-configure in background
+( /usr/bin/usb-wan auto </dev/null >>/tmp/usbwan-hotplug.log 2>&1 ) &
+
+exit 0

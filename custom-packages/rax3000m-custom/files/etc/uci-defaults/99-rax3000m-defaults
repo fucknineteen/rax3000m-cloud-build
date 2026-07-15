@@ -23,6 +23,13 @@ for service in tasks quickstart startdhns; do
     fi
 done
 
+# Enable Android USB tethering plug-and-play daemon.
+if [ -x "/etc/init.d/usbwan-auto" ]; then
+    /etc/init.d/usbwan-auto enable
+    /etc/init.d/usbwan-auto start
+    logger -t rax3000m-defaults "usbwan-auto enabled and started"
+fi
+
 rm -f /tmp/luci-indexcache
 rm -rf /tmp/luci-modulecache/* 2>/dev/null
 

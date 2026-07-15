@@ -13,12 +13,12 @@ define Package/rax3000m-custom
   SECTION:=base
   CATEGORY:=Base system
   TITLE:=RAX3000M defaults and Android USB WAN helper
-  DEPENDS:=+uci +ubus +kmod-usb-net-rndis +kmod-usb-net-cdc-ncm +usbutils
+  DEPENDS:=+uci +ubus +kmod-usb-net-rndis +kmod-usb-net-cdc-ether +kmod-usb-net-cdc-ncm +usbutils
 endef
 
 define Package/rax3000m-custom/description
   RAX3000M Argon defaults, LAN address, QuickStart service activation
-  and manually controlled Android USB tethering helper.
+  and plug-and-play Android USB tethering assistant with auto, repair, watch.
 endef
 
 define Build/Compile
@@ -30,6 +30,12 @@ define Package/rax3000m-custom/install
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./files/etc/uci-defaults/99-rax3000m-defaults \
 		$(1)/etc/uci-defaults/99-rax3000m-defaults
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/etc/init.d/usbwan-auto \
+		$(1)/etc/init.d/usbwan-auto
+	$(INSTALL_DIR) $(1)/etc/hotplug.d/net
+	$(INSTALL_BIN) ./files/etc/hotplug.d/net/98-usbwan-auto \
+		$(1)/etc/hotplug.d/net/98-usbwan-auto
 endef
 
 $(eval $(call BuildPackage,rax3000m-custom))

@@ -81,6 +81,9 @@ find_wan_zone() {
     return 1
 }
 
+# -------------------------------------------------------------------
+# scan — list supported Android USB tethering devices
+# -------------------------------------------------------------------
 scan_devices() {
     local path
     local dev
@@ -107,6 +110,9 @@ scan_devices() {
     fi
 }
 
+# -------------------------------------------------------------------
+# enable — configure and bring up usbwan (legacy)
+# -------------------------------------------------------------------
 enable_usbwan() {
     local dev="${1:-}"
     local driver
@@ -116,24 +122,15 @@ enable_usbwan() {
         dev="$(find_android_device || true)"
     fi
 
-    [ -n "$dev" ] || fail \
-        "No supported Android USB tethering device detected."
-
-    [ -e "/sys/class/net/${dev}" ] || fail \
-        "Network device does not exist: ${dev}"
+    [ -n "$dev" ] || fail "No supported Android USB tethering device detected."
+    [ -e "/sys/class/net/${dev}" ] || fail "Network device does not exist: ${dev}"
 
     driver="$(driver_for_device "$dev" || true)"
-
-    [ -n "$driver" ] || fail \
-        "Unable to determine driver for ${dev}"
-
-    driver_supported "$driver" || fail \
-        "Unsupported Android USB driver: ${driver}"
+    [ -n "$driver" ] || fail "Unable to determine driver for ${dev}"
+    driver_supported "$driver" || fail "Unsupported Android USB driver: ${driver}"
 
     wan_zone="$(find_wan_zone || true)"
-
-    [ -n "$wan_zone" ] || fail \
-        "Firewall WAN zone not found."
+    [ -n "$wan_zone" ] || fail "Firewall WAN zone not found."
 
     uci -q delete network.usbwan || true
 
@@ -141,6 +138,7 @@ enable_usbwan() {
     uci set network.usbwan.proto='dhcp'
     uci set network.usbwan.device="$dev"
     uci set network.usbwan.metric='20'
+    uci set network.usbwan.defaultroute='1'
     uci set network.usbwan.peerdns='1'
     uci set network.usbwan.delegate='0'
 
@@ -159,6 +157,9 @@ enable_usbwan() {
     echo "metric=20"
 }
 
+# -------------------------------------------------------------------
+# disable — tear down usbwan
+# -------------------------------------------------------------------
 disable_usbwan() {
     local wan_zone
 
@@ -179,6 +180,9 @@ disable_usbwan() {
     echo "Android USB WAN disabled."
 }
 
+# -------------------------------------------------------------------
+# status — show current state
+# -------------------------------------------------------------------
 show_status() {
     echo "Detected Android USB tethering devices:"
     scan_devices || true
@@ -197,6 +201,208 @@ status 2>/dev/null || true
     fi
 }
 
+# ===================================================================
+# auto — fully automatic plug-and-play setup
+# ===================================================================
+auto_usbwan() {
+    local dev
+    local driver
+    local wan_zone
+    local changed=0
+
+    dev="$(find_android_device || true)"
+    [ -n "$dev" ] || return 0
+
+    driver="$(driver_for_device "$dev" || true)"
+    [ -n "$driver" ] || return 0
+
+    wan_zone="$(find_wan_zone || true)"
+    [ -n "$wan_zone" ] || return 0
+
+    # -- Ensure firewall wan zone has masq + mtu_fix --
+    if [ "$(uci -q get "${wan_zone}.masq" || true)" != "1" ]; then
+        uci set "${wan_zone}.masq=1"
+        changed=1
+    fi
+    if [ "$(uci -q get "${wan_zone}.mtu_fix" || true)" != "1" ]; then
+        uci set "${wan_zone}.mtu_fix=1"
+        changed=1
+    fi
+
+    # -- Configure network.usbwan if missing or device changed --
+    local cur_dev
+    cur_dev="$(uci -q get network.usbwan.device || true)"
+
+    if [ "$cur_dev" != "$dev" ]; then
+        uci -q delete network.usbwan || true
+        uci set network.usbwan='interface'
+        uci set network.usbwan.proto='dhcp'
+        uci set network.usbwan.device="$dev"
+        uci set network.usbwan.metric='20'
+        uci set network.usbwan.defaultroute='1'
+        uci set network.usbwan.peerdns='1'
+        uci set network.usbwan.delegate='0'
+        changed=1
+    fi
+
+    # -- Ensure MTU is set --
+    if [ "$(uci -q get network.usbwan.mtu || true)" != "1420" ]; then
+        uci set network.usbwan.mtu='1420'
+        changed=1
+    fi
+
+    # -- Ensure usbwan is in wan zone --
+    local in_zone
+    in_zone="$(uci -q get "${wan_zone}.network" || true)"
+    case " $in_zone " in
+        *" usbwan "*)
+            ;;
+        *)
+            uci add_list "${wan_zone}.network=usbwan"
+            changed=1
+            ;;
+    esac
+
+    if [ "$changed" -eq 1 ]; then
+        uci commit network
+        uci commit firewall
+        /etc/init.d/network reload
+        sleep 2
+        /etc/init.d/dnsmasq restart 2>/dev/null || true
+    fi
+
+    # -- Bring up usbwan if not already up --
+    local up
+    up="$(ubus call network.interface.usbwan status 2>/dev/null | \
+          grep -c '"up": true' || true)"
+    if [ "$up" -eq 0 ]; then
+        ifup usbwan 2>/dev/null || true
+        sleep 1
+    fi
+
+    # -- Set MTU on the device directly --
+    ip link set dev "$dev" mtu 1420 2>/dev/null || true
+}
+
+# ===================================================================
+# repair — fix kernel routes / MTU / firewall without hardcoded IPs
+# ===================================================================
+repair_usbwan() {
+    local dev
+    local status_json
+    local addr
+    local mask
+    local route
+    local nexthop
+
+    dev="$(find_android_device || true)"
+    [ -n "$dev" ] || {
+        echo "No Android USB device found. Nothing to repair."
+        return 0
+    }
+
+    # -- 1. Read ubus status --
+    status_json="$(ubus call network.interface.usbwan status 2>/dev/null || true)"
+    [ -n "$status_json" ] || {
+        echo "usbwan interface not available. Run 'usb-wan auto' first."
+        return 0
+    }
+
+    # -- 2. Set MTU on device --
+    ip link set dev "$dev" mtu 1420 2>/dev/null || true
+
+    # -- 3. Ensure usbwan is in wan firewall zone --
+    local wan_zone
+    wan_zone="$(find_wan_zone || true)"
+    if [ -n "$wan_zone" ]; then
+        local in_zone
+        in_zone="$(uci -q get "${wan_zone}.network" || true)"
+        case " $in_zone " in
+            *" usbwan "*)
+                ;;
+            *)
+                uci add_list "${wan_zone}.network=usbwan"
+                uci set "${wan_zone}.masq=1"
+                uci set "${wan_zone}.mtu_fix=1"
+                uci commit firewall
+                /etc/init.d/firewall restart 2>/dev/null || true
+                ;;
+        esac
+    fi
+
+    # -- 4. Fix kernel routing table --
+    # Read DHCP-provided route from ubus status
+    # Parse nexthop from the "route" array in ubus output
+    nexthop="$(
+        echo "$status_json" | \
+        sed -n 's/.*"nexthop":"\([^"]*\)".*/\1/p' | \
+        head -1
+    )"
+
+    # Check and add direct connected route for usb0 subnet
+    local dev_ip
+    dev_ip="$(echo "$status_json" | \
+              sed -n 's/.*"address":"\([^"]*\)".*/\1/p' | \
+              head -1)"
+    local dev_mask
+    dev_mask="$(echo "$status_json" | \
+                sed -n 's/.*"mask":\([0-9]*\).*/\1/p' | \
+                head -1)"
+
+    if [ -n "$dev_ip" ] && [ -n "$dev_mask" ]; then
+        # Convert /mask to dotted notation for ip route
+        local cidr="${dev_ip}/${dev_mask}"
+        if ! ip route show dev "$dev" | grep -q "^${cidr}"; then
+            ip route add "${cidr}" dev "$dev" 2>/dev/null || true
+        fi
+    fi
+
+    # Check and add default route via DHCP nexthop
+    if [ -n "$nexthop" ]; then
+        if ! ip route show | grep -q "^default.*${nexthop}.*${dev}"; then
+            ip route add default via "$nexthop" dev "$dev" metric 20 2>/dev/null || true
+        fi
+    fi
+
+    echo "usbwan repair completed."
+}
+
+# ===================================================================
+# watch — background daemon loop
+# ===================================================================
+watch_usbwan() {
+    local pid_file="/var/run/usbwan-watch.pid"
+
+    # Single-instance guard
+    if [ -f "$pid_file" ]; then
+        local old_pid
+        old_pid="$(cat "$pid_file" 2>/dev/null || echo "")"
+        if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
+            logger -t usbwan-auto "watch daemon already running (pid ${old_pid})"
+            exit 0
+        fi
+    fi
+
+    echo "$$" > "$pid_file"
+
+    logger -t usbwan-auto "watch daemon started (pid $$)"
+
+    while true; do
+        local dev
+        dev="$(find_android_device 2>/dev/null || true)"
+
+        if [ -n "$dev" ]; then
+            auto_usbwan
+            repair_usbwan
+        fi
+
+        sleep 15
+    done
+}
+
+# ===================================================================
+# main dispatching
+# ===================================================================
 case "${1:-}" in
     scan)
         scan_devices
@@ -210,6 +416,16 @@ case "${1:-}" in
     status)
         show_status
         ;;
+    auto)
+        auto_usbwan
+        echo "usb-wan auto completed."
+        ;;
+    repair)
+        repair_usbwan
+        ;;
+    watch)
+        watch_usbwan
+        ;;
     *)
         cat <<'USAGE'
 Usage:
@@ -217,12 +433,20 @@ Usage:
   usb-wan enable [network-device]
   usb-wan disable
   usb-wan status
+  usb-wan auto
+  usb-wan repair
+  usb-wan watch
 
-Android:
+Android USB tethering (RNDIS / CDC Ethernet / CDC NCM):
   1. Connect the Android phone to the router USB Host port.
   2. Enable USB tethering on the phone.
-  3. Run: usb-wan scan
-  4. Run: usb-wan enable
+  3. Run: usb-wan auto
+  4. LAN/Wi-Fi clients will automatically have internet access.
+
+Plug & play modes:
+  auto     - Fully automatic: detect device, configure, firewall, bring up
+  repair   - Fix kernel routes, MTU, and firewall zone without hardcoded IPs
+  watch    - Background daemon: check every 15s, auto-configure when device appears
 USAGE
         exit 1
         ;;
